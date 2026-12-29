@@ -79,3 +79,10 @@ def test_a_refused_request_raises_with_the_status(calls):
     calls.answer = Answer(401, {"detail": "a valid key is required"})
     with pytest.raises(CrawlServiceError, match="HTTP 401"):
         CrawlService("https://s", "crawl_wrong").works(state="done")
+
+
+def test_pulse_asks_the_service(calls):
+    calls.answer = Answer(200, {"turn": "production", "workers": []})
+    assert CrawlService("https://api.example.test", "crawl_test").pulse()["turn"] == "production"
+    assert calls[0][:2] == ("GET", "https://api.example.test/pulse")
+    assert calls[0][3] == {"Authorization": "Bearer crawl_test"}

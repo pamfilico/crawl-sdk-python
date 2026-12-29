@@ -128,3 +128,10 @@ class CrawlService:
     def credits(self, provider: str) -> dict:
         """A provider's balance, asked now."""
         return self._get(f"/providers/{provider}/credits")
+
+    def pulse(self) -> dict:
+        """Is the work moving? Totals of the whole service: ``turn`` (whose workers take the work), ``workers`` seen in
+        the last 90 s, ``works`` (waiting, oldest_waiting_at, running, done_last_hour, failed_last_hour,
+        last_finished_at, …), ``webhooks`` not delivered, ``paused_providers``, and ``test`` (works sent with
+        user_id "pulse", counted apart and deleted after a day)."""
+        return self._get("/pulse")

@@ -169,6 +169,13 @@ sent a while ago: same answer.
 `providers()`: every provider, its kinds, and whether it is paused. `credits(provider)`: that provider's balance,
 asked now.
 
+## Is the work moving?
+
+`pulse()` answers with totals of the whole service: the workers seen in the last 90 seconds, what waits and since when,
+what finished in the last hour, webhooks that could not be delivered, and paused providers. `health` only says the API
+is up. Send a free `echo` item with `user_id` `"pulse"` now and then: it is counted apart, under `test`, and deleted
+after a day.
+
 ## Errors
 
 Every failure is an `CrawlServiceError` with the HTTP status and the service's words:

@@ -3,4 +3,4 @@ each work's result back."""
 from crawl_sdk.client import PAGE_READS, CrawlService, CrawlServiceError
 
 __all__ = ["PAGE_READS", "CrawlService", "CrawlServiceError"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
