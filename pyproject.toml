@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crawl-sdk-python"
-version = "0.2.0"
+version = "0.4.1"
 description = "Python SDK for the crawl service: hand it page reads and homepage crawls, read each result back"
 readme = "README.md"
 license = {text = "MIT"}

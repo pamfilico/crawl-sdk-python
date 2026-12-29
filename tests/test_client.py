@@ -86,3 +86,22 @@ def test_pulse_asks_the_service(calls):
     assert CrawlService("https://api.example.test", "crawl_test").pulse()["turn"] == "production"
     assert calls[0][:2] == ("GET", "https://api.example.test/pulse")
     assert calls[0][3] == {"Authorization": "Bearer crawl_test"}
+
+
+def test_only_what_differs_is_sent_for_a_site(calls):
+    calls.answer = Answer(202, {"batch_id": "b1"})
+    service = CrawlService("https://s", "crawl_test")
+    service.send_site_crawls([{"key": "k", "url": "https://x.test"}], "u", "https://h", with_text=True)
+    assert calls[0][2]["kind"] == "crawl_site" and calls[0][2]["options"] == {"with_text": True}
+    service.send_site_crawls([{"key": "k", "url": "https://x.test"}], "u", "https://h", use_sitemap=False, one_language=False)
+    assert calls[1][2]["options"] == {"use_sitemap": False, "one_language": False}
+
+
+def test_sitemap_reads(calls):
+    calls.answer = Answer(202, {"batch_id": "b1"})
+    reads = [{"key": "a", "url": "https://x.test"}, {"key": "b", "website_id": "w-1", "url": "https://y.test", "metadata": {"n": 1}}]
+    CrawlService("https://s", "crawl_test").send_sitemap_reads(reads, "u", "https://h", max_addresses=100)
+    body = calls[0][2]
+    assert (body["provider"], body["kind"], body["options"]) == ("crawlfast", "read_sitemap", {"max_addresses": 100})
+    assert body["items"] == [{"key": "a", "input": {"url": "https://x.test"}, "metadata": {}},
+                             {"key": "b", "input": {"url": "https://y.test", "website_id": "w-1"}, "metadata": {"n": 1}}]

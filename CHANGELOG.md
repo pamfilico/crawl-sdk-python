@@ -4,6 +4,16 @@ Versions are git tags (`vX.Y.Z`); install one with
 `poetry add "git+https://github.com/pamfilico/crawl-sdk-python.git#vX.Y.Z"`. The version is also in
 `pyproject.toml` and `crawl_sdk.__version__`: change all three together.
 
+## v0.4.1
+
+- `send_sitemap_reads`: a website's sitemap and the languages it is in; nothing is crawled.
+- `send_site_crawls` reads the sitemap too and stays in one language, English when there is one. Off with
+  `use_sitemap=False`, `one_language=False`. Results also carry `locales`, `locale_kept` and `sitemap`.
+
+## v0.3.0
+
+- `send_site_crawls`: whole websites. `with_text` on both crawls: the words on each page. Page read `text`.
+
 ## v0.2.0
 
 - `pulse()`: is the work moving (workers alive, what waits, what finished, webhooks not delivered).

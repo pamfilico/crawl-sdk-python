@@ -1,8 +1,10 @@
 """The crawl service's SDK: hand it batches of crawl work, read each work's result back. Plain HTTP over ``requests``.
 
     client = CrawlService(api_url="https://<your crawl service>", api_key="crawl_…")
-    client.send_page_reads(what, reads, user_id, callback_url)   crawlfast reads saved pages: emails, phones, logos, cms
+    client.send_page_reads(what, reads, user_id, callback_url)   crawlfast reads saved pages: emails, phones, logos, cms, text
     client.send_homepage_crawls(crawls, user_id, callback_url)   crawlfast crawls homepages
+    client.send_site_crawls(crawls, user_id, callback_url)       crawlfast crawls whole websites
+    client.send_sitemap_reads(reads, user_id, callback_url)      a website's sitemap and languages; nothing is crawled
     client.send_items(provider, kind, items, user_id, callback_url, options=None)   answered at once, per key
     client.work_by_key(key)                                    what the service knows of one key now, or None
     client.works(**filters)                                    works by state, kind, key, metadata (one page)
@@ -26,7 +28,7 @@ TIMEOUT = 20
 
 
 #: What crawlfast can read from a website's saved pages (the provider "crawlfast", kinds "read_<what>")
-PAGE_READS = ("emails", "phones", "logos", "cms")
+PAGE_READS = ("emails", "phones", "logos", "cms", "text")
 
 
 class CrawlServiceError(Exception):
@@ -81,13 +83,44 @@ class CrawlService:
         return self.send_items("crawlfast", f"read_{what}", items, user_id, callback_url)
 
     def send_homepage_crawls(self, crawls: list[dict], user_id: str, callback_url: str = "",
-                             recrawl: bool = False) -> dict:
+                             recrawl: bool = False, with_text: bool = False) -> dict:
         """Ask crawlfast, through the service, to crawl homepages: kind "crawl_homepage" of the provider "crawlfast".
-        Each crawl: {"key", "url", "metadata"}. ``recrawl``: crawl again an address the service crawled before."""
+        Each crawl: {"key", "url", "metadata"}. ``recrawl``: crawl again an address the service crawled before.
+        ``with_text``: the result's "pages" holds the words on the page instead of links to its files."""
+        return self._send_crawls("crawl_homepage", crawls, user_id, callback_url,
+                                 {"recrawl": recrawl, "with_text": with_text})
+
+    def send_site_crawls(self, crawls: list[dict], user_id: str, callback_url: str = "", recrawl: bool = False,
+                         with_text: bool = False, max_pages: int | None = None, use_sitemap: bool = True,
+                         one_language: bool = True) -> dict:
+        """The same for whole websites: kind "crawl_site". Each result: {"url", "website_id", "steps", "pages": [{"url",
+        "html", "title"}]}, or with ``with_text`` "pages": [{"url", "title", "text", "words", "is_homepage", …}].
+        Both also "locales": ["de", "en"], "locale_kept": "en" and "sitemap": {"found", "count", "kept_count", …} or None.
+        ``use_sitemap``: the addresses its sitemap names are read too, the most useful pages first. ``one_language``: of a
+        page in several languages one is read, English when there is one."""
+        options = {"recrawl": recrawl, "with_text": with_text, "max_pages": max_pages}
+        # on at the service when left out: only an "off" is sent, so an older service is asked nothing it does not know
+        switched_off = {name: False for name, on in (("use_sitemap", use_sitemap), ("one_language", one_language)) if not on}
+        return self._send_crawls("crawl_site", crawls, user_id, callback_url, options, switched_off)
+
+    def send_sitemap_reads(self, reads: list[dict], user_id: str, callback_url: str = "",
+                           max_addresses: int | None = None) -> dict:
+        """Ask for websites' sitemaps and languages: kind "read_sitemap" of the provider "crawlfast". Nothing is crawled.
+        Each read: {"key", "url" and/or "website_id", "metadata"}. Each result: {"url", "website_id", "found", "sitemaps":
+        [{"url", "status", "kind", "addresses"}], "count": 723, "kept_count": 120, "locales": ["de", "en"], "locale_kept":
+        "en", "addresses": [{"url", "lastmod", "locale", "kept"}], …}. ``max_addresses``: how many are listed (2000 when
+        left out), the kept ones first; "count" is all of them."""
+        items = [{"key": read["key"], "input": {name: read[name] for name in ("url", "website_id") if read.get(name)},
+                  "metadata": read.get("metadata") or {}} for read in reads]
+        return self.send_items("crawlfast", "read_sitemap", items, user_id, callback_url,
+                               options={"max_addresses": max_addresses} if max_addresses else None)
+
+    def _send_crawls(self, kind: str, crawls: list[dict], user_id: str, callback_url: str, options: dict,
+                     switched_off: dict | None = None) -> dict:
         items = [{"key": crawl["key"], "input": {"url": crawl["url"]}, "metadata": crawl.get("metadata") or {}}
                  for crawl in crawls]
-        return self.send_items("crawlfast", "crawl_homepage", items, user_id, callback_url,
-                               options={"recrawl": True} if recrawl else None)
+        return self.send_items("crawlfast", kind, items, user_id, callback_url,
+                               options={**{name: value for name, value in options.items() if value}, **(switched_off or {})} or None)
 
     def works(self, **filters) -> list[dict]:
         """One page of works. Filters: state ("done,failed"), provider, kind, key, user_id, metadata (a dict, matched

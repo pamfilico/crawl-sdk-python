@@ -98,12 +98,19 @@ reason; the rest goes ahead.
 When every key was already submitted the service answers 409; the SDK returns that as `{"refused": [...]}`, not an
 error: ask `work_by_key` for those results.
 
-### Page reads and homepage crawls
+### Page reads, crawls and sitemaps
 
 | Method | Each item | Provider kind |
 |---|---|---|
-| `send_page_reads(what, reads, user_id, callback_url)` | `{"key", "website_id", "url", "metadata"}`; `what`: `emails`, `phones`, `logos` or `cms` | `crawlfast`, `read_<what>` |
-| `send_homepage_crawls(crawls, user_id, callback_url, recrawl=False)` | `{"key", "url", "metadata"}` | `crawlfast`, `crawl_homepage` |
+| `send_page_reads(what, reads, user_id, callback_url)` | `{"key", "website_id", "url", "metadata"}`; `what`: `emails`, `phones`, `logos`, `cms` or `text` | `crawlfast`, `read_<what>` |
+| `send_homepage_crawls(crawls, user_id, callback_url, recrawl=False, with_text=False)` | `{"key", "url", "metadata"}` | `crawlfast`, `crawl_homepage` |
+| `send_site_crawls(crawls, user_id, callback_url, recrawl=False, with_text=False, max_pages=None, use_sitemap=True, one_language=True)` | `{"key", "url", "metadata"}` | `crawlfast`, `crawl_site` |
+| `send_sitemap_reads(reads, user_id, callback_url, max_addresses=None)` | `{"key", "url" and/or "website_id", "metadata"}` | `crawlfast`, `read_sitemap` |
+
+A whole-website crawl reads the addresses the sitemap names as well as the links, the most useful pages first, and of a
+page in several languages only one: English when there is one, else the website's own language. Its result says
+`locales`, `locale_kept` and `sitemap` (the numbers, or `null`). `send_sitemap_reads` crawls nothing: it lists the
+addresses, each with its `locale` and whether it is the one `kept`.
 
 `ended_works_of_batch(batch_id)` reads every done or failed work of a batch, 1000 a call.
 
