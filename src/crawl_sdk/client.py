@@ -1,7 +1,8 @@
 """The crawl service's SDK: hand it batches of crawl work, read each work's result back. Plain HTTP over ``requests``.
 
     client = CrawlService(api_url="https://<your crawl service>", api_key="crawl_…")
-    client.send_page_reads(what, reads, user_id, callback_url)   crawlfast reads saved pages: emails, phones, logos, cms, text
+    client.send_page_reads(what, reads, user_id, callback_url)   crawlfast reads saved pages: emails, phones, logos, cms, text,
+                                                                 metadata, socials
     client.send_homepage_crawls(crawls, user_id, callback_url)   crawlfast crawls homepages
     client.send_site_crawls(crawls, user_id, callback_url)       crawlfast crawls whole websites
     client.send_sitemap_reads(reads, user_id, callback_url)      a website's sitemap and languages; nothing is crawled
@@ -28,7 +29,7 @@ TIMEOUT = 20
 
 
 #: What crawlfast can read from a website's saved pages (the provider "crawlfast", kinds "read_<what>")
-PAGE_READS = ("emails", "phones", "logos", "cms", "text")
+PAGE_READS = ("emails", "phones", "logos", "cms", "text", "metadata", "socials")
 
 
 class CrawlServiceError(Exception):

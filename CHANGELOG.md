@@ -4,6 +4,11 @@ Versions are git tags (`vX.Y.Z`); install one with
 `poetry add "git+https://github.com/pamfilico/crawl-sdk-python.git#vX.Y.Z"`. The version is also in
 `pyproject.toml` and `crawl_sdk.__version__`: change all three together.
 
+## v0.5.0
+
+- `send_page_reads` also asks for `metadata` (titles, descriptions, headings, structured data) and `socials` (the social
+  accounts a website links to).
+
 ## v0.4.1
 
 - `send_sitemap_reads`: a website's sitemap and the languages it is in; nothing is crawled.

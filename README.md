@@ -102,7 +102,7 @@ error: ask `work_by_key` for those results.
 
 | Method | Each item | Provider kind |
 |---|---|---|
-| `send_page_reads(what, reads, user_id, callback_url)` | `{"key", "website_id", "url", "metadata"}`; `what`: `emails`, `phones`, `logos`, `cms` or `text` | `crawlfast`, `read_<what>` |
+| `send_page_reads(what, reads, user_id, callback_url)` | `{"key", "website_id", "url", "metadata"}`; `what`: `emails`, `phones`, `logos`, `cms`, `text`, `metadata` or `socials` | `crawlfast`, `read_<what>` |
 | `send_homepage_crawls(crawls, user_id, callback_url, recrawl=False, with_text=False)` | `{"key", "url", "metadata"}` | `crawlfast`, `crawl_homepage` |
 | `send_site_crawls(crawls, user_id, callback_url, recrawl=False, with_text=False, max_pages=None, use_sitemap=True, one_language=True)` | `{"key", "url", "metadata"}` | `crawlfast`, `crawl_site` |
 | `send_sitemap_reads(reads, user_id, callback_url, max_addresses=None)` | `{"key", "url" and/or "website_id", "metadata"}` | `crawlfast`, `read_sitemap` |
