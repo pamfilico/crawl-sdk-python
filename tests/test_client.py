@@ -1,0 +1,81 @@
+"""The SDK against a fake service: no network. Each test replaces requests.get / requests.post with what the service
+answers (shapes from the service's docs)."""
+import pytest
+
+import crawl_sdk.client as client_module
+from crawl_sdk import CrawlService, CrawlServiceError
+
+
+class Answer:
+    def __init__(self, status_code, body):
+        self.status_code = status_code
+        self._body = body
+        self.text = str(body)
+
+    def json(self):
+        return self._body
+
+
+@pytest.fixture
+def calls(monkeypatch):
+    """Records every call; the test sets ``calls.answer`` to what the service says."""
+    class Calls(list):
+        answer = Answer(200, {})
+
+    seen = Calls()
+
+    def post(url, json=None, headers=None, timeout=None):
+        seen.append(("POST", url, json, headers))
+        return seen.answer
+
+    def get(url, params=None, headers=None, timeout=None):
+        seen.append(("GET", url, params, headers))
+        return seen.answer
+
+    monkeypatch.setattr(client_module.requests, "post", post)
+    monkeypatch.setattr(client_module.requests, "get", get)
+    return seen
+
+
+def test_send_items_posts_one_batch_with_the_key(calls):
+    calls.answer = Answer(202, {"batch_id": "b1", "refused": []})
+    service = CrawlService("https://api.example.test/", "crawl_test")
+    items = [{"key": "row-1", "input": {"text": "hello"}, "metadata": {"row_id": 1}}]
+
+    receipt = service.send_items("echo", "echo", items, "client-1", "https://me.example/hooks")
+
+    assert receipt["batch_id"] == "b1"
+    method, url, body, headers = calls[0]
+    assert (method, url) == ("POST", "https://api.example.test/batches")
+    assert body["provider"] == "echo" and body["kind"] == "echo" and body["items"] == items
+    assert "options" not in body
+    assert headers == {"Authorization": "Bearer crawl_test"}
+
+
+def test_every_key_already_sent_is_an_answer_not_an_error(calls):
+    refused = [{"key": "row-1", "reason": "already_submitted", "state": "done"}]
+    calls.answer = Answer(409, {"detail": {"refused": refused}})
+    assert CrawlService("https://s", "crawl_test").send_items("echo", "echo", [], "u", "https://h") == {"refused": refused}
+
+
+def test_work_by_key_prefers_the_work_still_alive(calls):
+    calls.answer = Answer(200, {"works": [{"work_id": "old", "state": "failed"}, {"work_id": "new", "state": "running"}]})
+    assert CrawlService("https://s", "crawl_test").work_by_key("row-1")["work_id"] == "new"
+    assert calls[0][2] == {"key": "row-1"}
+
+
+def test_work_by_key_never_sent(calls):
+    calls.answer = Answer(200, {"works": []})
+    assert CrawlService("https://s", "crawl_test").work_by_key("row-9") is None
+
+
+def test_no_key_says_so_before_any_call(calls):
+    with pytest.raises(CrawlServiceError, match="no key"):
+        CrawlService("https://s", None).work_by_key("row-1")
+    assert calls == []
+
+
+def test_a_refused_request_raises_with_the_status(calls):
+    calls.answer = Answer(401, {"detail": "a valid key is required"})
+    with pytest.raises(CrawlServiceError, match="HTTP 401"):
+        CrawlService("https://s", "crawl_wrong").works(state="done")
