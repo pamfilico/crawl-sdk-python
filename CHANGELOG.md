@@ -4,6 +4,13 @@ Versions are git tags (`vX.Y.Z`); install one with
 `poetry add "git+https://github.com/pamfilico/crawl-sdk-python.git#vX.Y.Z"`. The version is also in
 `pyproject.toml` and `crawl_sdk.__version__`: change all three together.
 
+## v0.6.1
+
+- `waiting_works(...)`: what is not answered yet, filtered, a page at a time, with the total and the counts per state; `held=True` only the
+  crawls that stand still. A website asked for twice is listed once.
+- `try_work_now(work_id)` and `stop_work(work_id)`: a crawl that stands still goes on now, or is not tried any more.
+- A held work's `waits_for` also says `tries`, `tried_at` and `http_status`.
+
 ## v0.5.0
 
 - `send_page_reads` also asks for `metadata` (titles, descriptions, headings, structured data) and `socials` (the social

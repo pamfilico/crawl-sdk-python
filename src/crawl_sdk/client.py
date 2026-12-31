@@ -9,6 +9,7 @@
     client.send_items(provider, kind, items, user_id, callback_url, options=None)   answered at once, per key
     client.work_by_key(key)                                    what the service knows of one key now, or None
     client.works(**filters)                                    works by state, kind, key, metadata (one page)
+    client.waiting_works(user_id=…)                            what is not answered yet, a page at a time, with the total
     client.providers()                                         the providers and kinds the service offers
     client.credits(provider)                                   a provider's balance, asked now
 
@@ -33,7 +34,11 @@ PAGE_READS = ("emails", "phones", "logos", "cms", "text", "metadata", "socials")
 
 
 class CrawlServiceError(Exception):
-    """The service could not be asked, or refused the request as a whole."""
+    """The service could not be asked, or refused the request as a whole. ``status``: its HTTP answer, when known."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 class CrawlService:
@@ -130,6 +135,37 @@ class CrawlService:
         if isinstance(params.get("metadata"), dict):
             params["metadata"] = json.dumps(params["metadata"])
         return self._get("/works", params).get("works") or []
+
+    def waiting_works(self, user_id: str | None = None, kind: str | None = None, state: str | None = None,
+                      held: bool | None = None, search: str | list[str] | None = None, page: int = 1,
+                      page_size: int = 25) -> dict:
+        """What is not answered yet, the longest waiting first: {"works": [...], "total": 41, "counts": {"queued": 30,
+        "running": 5, "held": 6, "retrying": 0}, "page": 1, "page_size": 25}. ``user_id``: your own user on the batch;
+        ``search``: any of these in the input or the metadata; ``held``: True only the crawls that stand still, False
+        only the others. A website asked for twice is listed once. A held work's ``waits_for`` says why: {"what": "time",
+        "reason": "timeout", "until": "…", "tries": 2, "tried_at": "…", "http_status": None}."""
+        params = {"user_id": user_id, "kind": kind, "state": state, "held": None if held is None else str(held).lower(),
+                  "search": search or None, "page": page, "page_size": page_size}
+        return self._get("/works/waiting", {name: value for name, value in params.items() if value is not None})
+
+    def try_work_now(self, work_id: str, user_id: str | None = None) -> dict:
+        """A crawl that stands still goes on now, not on its day: {"outcome": "asked_now" | "not_on_hold", "works": 1}.
+        ``user_id``: refused (404) when the work is another user's."""
+        return self._decide(work_id, "now", user_id)
+
+    def stop_work(self, work_id: str, user_id: str | None = None) -> dict:
+        """A crawl that stands still is not tried any more: this user's works for it end as failed, reason "stopped":
+        {"outcome": "stopped" | "not_on_hold", "works": 1}."""
+        return self._decide(work_id, "stop", user_id)
+
+    def _decide(self, work_id: str, decision: str, user_id: str | None) -> dict:
+        path = f"/works/{work_id}/{decision}"
+        response = requests.post(f"{self.api_url}{path}", params={"user_id": user_id} if user_id else None,
+                                 headers=self._headers(), timeout=max(self.timeout, 60))
+        if response.status_code != 200:
+            raise CrawlServiceError(f"POST {path}: HTTP {response.status_code}: {response.text[:300]}",
+                                    status=response.status_code)
+        return response.json()
 
     def ended_works_of_batch(self, batch_id: str) -> list[dict]:
         """Every work of the batch that is done or failed, read 1000 a call. What a webhook's keys are collected from:

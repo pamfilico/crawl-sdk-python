@@ -24,8 +24,8 @@ def calls(monkeypatch):
 
     seen = Calls()
 
-    def post(url, json=None, headers=None, timeout=None):
-        seen.append(("POST", url, json, headers))
+    def post(url, json=None, params=None, headers=None, timeout=None):
+        seen.append(("POST", url, json if params is None else params, headers))
         return seen.answer
 
     def get(url, params=None, headers=None, timeout=None):
@@ -105,3 +105,24 @@ def test_sitemap_reads(calls):
     assert (body["provider"], body["kind"], body["options"]) == ("crawlfast", "read_sitemap", {"max_addresses": 100})
     assert body["items"] == [{"key": "a", "input": {"url": "https://x.test"}, "metadata": {}},
                              {"key": "b", "input": {"url": "https://y.test", "website_id": "w-1"}, "metadata": {"n": 1}}]
+
+
+def test_what_waits(calls):
+    calls.answer = Answer(200, {"works": [], "total": 0, "page": 1, "page_size": 25})
+    service = CrawlService("https://s", "crawl_test")
+    assert service.waiting_works(user_id="c-1", kind="crawl_site", search="x.test")["total"] == 0
+    assert calls[0][:2] == ("GET", "https://s/works/waiting")
+    assert calls[0][2] == {"user_id": "c-1", "kind": "crawl_site", "search": "x.test", "page": 1, "page_size": 25}
+    service.waiting_works(held=True)
+    assert calls[1][2] == {"held": "true", "page": 1, "page_size": 25}
+
+
+def test_trying_a_held_website_now_or_stopping_it(calls):
+    calls.answer = Answer(200, {"work_id": "w", "outcome": "stopped", "works": 2})
+    service = CrawlService("https://s", "crawl_test")
+    assert service.stop_work("w", user_id="c-1")["works"] == 2 and service.try_work_now("w")
+    assert [call[1:3] for call in calls] == [("https://s/works/w/stop", {"user_id": "c-1"}), ("https://s/works/w/now", None)]
+    calls.answer = Answer(404, {"detail": "no such work"})
+    with pytest.raises(CrawlServiceError) as refused:
+        service.stop_work("w")
+    assert refused.value.status == 404
